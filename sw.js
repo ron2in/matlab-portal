@@ -1,4 +1,4 @@
-const CACHE_NAME = 'matlab-portal-v1';
+const CACHE_NAME = 'matlab-portal-v2';
 
 const LOCAL_ASSETS = [
   './',
@@ -49,9 +49,12 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
-  event.respondWith(
-    caches.match(event.request).then((cached) => {
-      const networkFetch = fetch(event.request)
+  const isLocal = event.request.url.startsWith(self.location.origin);
+
+  if (isLocal) {
+    // Для локальных файлов сайта: сначала сеть (чтобы обновления GitHub Pages видны сразу), офлайн — кэш
+    event.respondWith(
+      fetch(event.request)
         .then((res) => {
           if (res && res.status === 200) {
             const copy = res.clone();
@@ -59,8 +62,13 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() => cached);
-      return cached || networkFetch;
-    })
+        .catch(() => caches.match(event.request))
+    );
+    return;
+  }
+
+  // Для CDN-библиотек: сначала кэш, затем сеть
+  event.respondWith(
+    caches.match(event.request).then((cached) => cached || fetch(event.request))
   );
 });
